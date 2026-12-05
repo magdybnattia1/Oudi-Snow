@@ -63,54 +63,136 @@ func _sphere(parent: Node3D, radius: float, color: Color, pos: Vector3, scale :=
 
 func _build_world() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.53, 0.79, 0.92)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.78, 0.91, 1.0)
-	env.ambient_light_energy = 0.9
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.16, 0.48, 0.78)
+	sky_mat.sky_horizon_color = Color(0.72, 0.88, 0.98)
+	sky_mat.ground_bottom_color = Color(0.35, 0.55, 0.68)
+	sky_mat.ground_horizon_color = Color(0.82, 0.91, 0.98)
+	sky_mat.sun_angle_max = 18.0
+	sky_mat.sun_curve = 0.12
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.background_sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.72
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.08
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.72, 0.86, 0.96)
+	env.fog_density = 0.006
+	env.fog_sky_affect = 0.8
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.91, 0.78)
+	sun.light_energy = 1.45
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 75.0
+	sun.shadow_bias = 0.035
 	add_child(sun)
-
+	_build_distant_mountains()
 func _build_track() -> void:
-	var ice := _mat(Color(0.68, 0.88, 0.96), 0.18, 0.22)
-	var edge := _mat(Color(0.22, 0.66, 0.84), 0.25, 0.3)
+	var ice := _mat(Color(0.77, 0.91, 0.98), 0.22, 0.16)
+	var ice_glow := _mat(Color(0.24, 0.72, 0.91), 0.3, 0.2)
+	var snow := _mat(Color(0.94, 0.97, 1.0), 0.0, 0.92)
+	var dark_wood := _mat(Color(0.34, 0.20, 0.13), 0.0, 0.82)
 	for i in range(8):
 		var segment := Node3D.new()
 		segment.position.z = -float(i) * 20.0
 		add_child(segment)
 		var floor_mesh := BoxMesh.new()
-		floor_mesh.size = Vector3(8.8, 0.35, 20.2)
+		floor_mesh.size = Vector3(8.8, 0.42, 20.2)
 		_mesh(segment, floor_mesh, ice, Vector3(0, -0.25, -10))
+		var shine := BoxMesh.new()
+		shine.size = Vector3(7.9, 0.018, 19.8)
+		_mesh(segment, shine, _mat(Color(0.88, 0.97, 1.0, 0.78), 0.12, 0.12), Vector3(0, -0.025, -10))
 		for side in [-1, 1]:
 			var rail := BoxMesh.new()
-			rail.size = Vector3(0.18, 0.7, 20.2)
-			_mesh(segment, rail, edge, Vector3(float(side) * 4.35, 0, -10))
-		for j in range(4):
-			_box(segment, Vector3(0.045, 0.015, 2.5), Color(0.45, 0.75, 0.87), Vector3(0, -0.065, -float(j) * 5.0 - 2.5))
+			rail.size = Vector3(0.22, 0.82, 20.2)
+			_mesh(segment, rail, ice_glow, Vector3(float(side) * 4.35, 0.02, -10))
+			var bank := SphereMesh.new()
+			bank.radius = 1.0
+			bank.height = 1.0
+			_mesh(segment, bank, snow, Vector3(float(side) * 5.15, -0.08, -10), Vector3(1.25, 0.55, 10.5))
+		for j in range(5):
+			var seam := BoxMesh.new()
+			seam.size = Vector3(0.035, 0.012, 2.2)
+			_mesh(segment, seam, _mat(Color(0.48, 0.76, 0.88), 0.0, 0.3), Vector3(0, -0.012, -float(j) * 4.0 - 1.0))
+		for side in [-1, 1]:
+			_make_snow_pine(segment, float(side) * 7.1, -3.0, 1.05 + float(i % 3) * 0.12)
+			_make_snow_pine(segment, float(side) * 10.0, -13.0, 1.25)
+			_make_snow_rock(segment, float(side) * 5.8, -7.5, 0.85 + float(i % 2) * 0.25)
+			for fence_i in range(3):
+				_box(segment, Vector3(0.12, 0.85, 0.12), dark_wood, Vector3(float(side) * 7.0, 0.4, -float(fence_i) * 1.0 - 14.0))
+			_box(segment, Vector3(0.12, 0.12, 3.0), dark_wood, Vector3(float(side) * 7.0, 0.75, -15.0))
 		track_segments.append(segment)
+	_build_snowfall()
+func _make_snow_pine(parent: Node3D, x: float, z: float, scale_factor: float) -> void:
+	var tree := Node3D.new()
+	tree.position = Vector3(x, 0, z)
+	tree.scale = Vector3.ONE * scale_factor
+	parent.add_child(tree)
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.12
+	trunk.bottom_radius = 0.2
+	trunk.height = 1.35
+	_mesh(tree, trunk, _mat(Color(0.34, 0.19, 0.12), 0.0, 0.9), Vector3(0, 0.67, 0))
+	for k in range(4):
+		var tier := float(k)
+		var green := CylinderMesh.new()
+		green.top_radius = 0.0
+		green.bottom_radius = 1.0 - tier * 0.13
+		green.height = 1.75
+		_mesh(tree, green, _mat(Color(0.035 + tier * 0.012, 0.24 + tier * 0.035, 0.32 + tier * 0.025), 0.0, 0.82), Vector3(0, 1.25 + tier * 0.68, 0))
+		var snow_cap := CylinderMesh.new()
+		snow_cap.top_radius = 0.0
+		snow_cap.bottom_radius = 0.82 - tier * 0.12
+		snow_cap.height = 0.48
+		_mesh(tree, snow_cap, _mat(Color(0.94, 0.98, 1.0), 0.0, 0.95), Vector3(0, 1.72 + tier * 0.68, 0))
+
+func _make_snow_rock(parent: Node3D, x: float, z: float, scale_factor: float) -> void:
+	var rock := Node3D.new()
+	rock.position = Vector3(x, 0, z)
+	rock.rotation.y = rng.randf_range(-PI, PI)
+	rock.scale = Vector3(scale_factor, scale_factor * 0.8, scale_factor)
+	parent.add_child(rock)
+	_sphere(rock, 0.9, Color(0.43, 0.56, 0.66), Vector3(0, 0.48, 0), Vector3(1.15, 0.85, 0.9))
+	_sphere(rock, 0.78, Color(0.96, 0.985, 1.0), Vector3(0, 0.91, -0.04), Vector3(1.1, 0.28, 0.92))
+
+func _build_distant_mountains() -> void:
 	for side in [-1, 1]:
-		for i in range(18):
-			var tree := Node3D.new()
-			tree.position = Vector3(float(side) * rng.randf_range(7.0, 13.0), 0, -float(i) * 9.0 - 3.0)
-			add_child(tree)
-			var trunk := CylinderMesh.new()
-			trunk.top_radius = 0.12
-			trunk.bottom_radius = 0.2
-			trunk.height = 1.1
-			_mesh(tree, trunk, _mat(Color(0.38, 0.24, 0.16)), Vector3(0, 0.55, 0))
-			for k in range(3):
-				var cone := CylinderMesh.new()
-				cone.top_radius = 0.0
-				cone.bottom_radius = 0.9 - float(k) * 0.17
-				cone.height = 1.55
-				_mesh(tree, cone, _mat(Color(0.08, 0.42, 0.48)), Vector3(0, 1.3 + float(k) * 0.78, 0))
+		for i in range(5):
+			var mountain := Node3D.new()
+			mountain.position = Vector3(float(side) * (18.0 + float(i) * 5.0), -1.2, -28.0 - float(i) * 18.0)
+			mountain.rotation.z = rng.randf_range(-0.08, 0.08)
+			add_child(mountain)
+			_sphere(mountain, 1.0, Color(0.38, 0.58, 0.73), Vector3.ZERO, Vector3(5.5, 8.0 + float(i % 3), 2.0))
+			_sphere(mountain, 1.0, Color(0.92, 0.97, 1.0), Vector3(0, 4.0, -0.05), Vector3(3.2, 2.0, 2.1))
+
+func _build_snowfall() -> void:
+	var flakes := CPUParticles3D.new()
+	flakes.amount = 180
+	flakes.lifetime = 5.0
+	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	flakes.emission_box_extents = Vector3(10.0, 5.0, 22.0)
+	flakes.direction = Vector3(-0.08, -1.0, -0.15)
+	flakes.spread = 18.0
+	flakes.gravity = Vector3(0.0, -0.18, -0.4)
+	flakes.initial_velocity_min = 1.2
+	flakes.initial_velocity_max = 2.8
+	flakes.scale_amount_min = 0.035
+	flakes.scale_amount_max = 0.075
+	var flake_mesh := SphereMesh.new()
+	flake_mesh.radius = 0.045
+	flake_mesh.height = 0.09
+	flake_mesh.material = _mat(Color(1.0, 1.0, 1.0, 0.88), 0.0, 0.2)
+	flakes.mesh = flake_mesh
+	flakes.position = Vector3(0, 5.0, -8.0)
+	add_child(flakes)
 
 func _build_player() -> void:
 	player = Node3D.new()
