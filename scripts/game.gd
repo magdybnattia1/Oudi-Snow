@@ -196,14 +196,38 @@ func _build_snowfall() -> void:
 	flakes.position = Vector3(0, 5.0, -8.0)
 	add_child(flakes)
 
+func _asset_scene(path: String) -> PackedScene:
+	if ResourceLoader.exists(path):
+		var resource = load(path)
+		if resource is PackedScene:
+			return resource
+	return null
+
+func _add_penguin_asset(parent: Node3D, scale_factor: float, tint_scarf: Color) -> void:
+	var penguin_scene := _asset_scene("res://assets/penguin.glb")
+	if penguin_scene != null:
+		var model := penguin_scene.instantiate() as Node3D
+		model.scale = Vector3.ONE * scale_factor
+		model.position = Vector3(0, 0.43, 0)
+		parent.add_child(model)
+		return
+	_build_penguin_model(parent, tint_scarf, Color(0.98, 0.88, 0.72), scale_factor)
+
 func _build_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0.12, 0)
 	add_child(player)
 	_build_pizza_sled(player, Color(0.82, 0.16, 0.12), Color(1.0, 0.72, 0.24))
-	_build_penguin_model(player, Color(0.90, 0.12, 0.16), Color(0.98, 0.88, 0.72), 1.0)
+	_add_penguin_asset(player, 1.0, Color(0.90, 0.12, 0.16))
 
 func _build_pizza_sled(parent: Node3D, rim_color: Color, cheese_color: Color) -> void:
+	var pizza_scene := _asset_scene("res://assets/pizza.glb")
+	if pizza_scene != null:
+		var pizza_model := pizza_scene.instantiate() as Node3D
+		pizza_model.scale = Vector3(7.0, 7.0, 7.0)
+		pizza_model.position = Vector3(0, 0.30, 0)
+		parent.add_child(pizza_model)
+		return
 	var base := CylinderMesh.new()
 	base.top_radius = 1.08
 	base.bottom_radius = 1.08
@@ -373,7 +397,7 @@ func _spawn_item(kind: String, lane_index: int, z_pos: float) -> void:
 			_build_pizza_sled(item, Color(0.08, 0.42, 0.82), Color(0.98, 0.78, 0.28))
 			var rival_colors := [Color(0.10, 0.72, 0.48), Color(0.18, 0.48, 0.92), Color(0.72, 0.22, 0.82)]
 			var rival_index := rng.randi_range(0, rival_colors.size() - 1)
-			_build_penguin_model(item, rival_colors[rival_index], Color(0.12, 0.28, 0.48), 0.78)
+			_add_penguin_asset(item, 0.78, rival_colors[rival_index])
 	spawned.append(item)
 
 func _process(delta: float) -> void:
