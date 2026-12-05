@@ -40,9 +40,19 @@ jobs:
           test "$(stat -c%s assets/penguin.glb)" -gt 10000
           test "$(stat -c%s assets/pizza.glb)" -gt 10000
       - name: Import and validate project
+        shell: bash
         run: |
-          godot --headless --editor --path . --quit
-          godot --headless --path . --quit-after 3
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script' /tmp/godot-import.log; then
+            echo 'Godot script validation failed during import.'
+            exit 1
+          fi
+          godot --headless --path . --quit-after 3 2>&1 | tee /tmp/godot-runtime.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script' /tmp/godot-runtime.log; then
+            echo 'Godot runtime validation failed.'
+            exit 1
+          fi
       - name: Export debug APK
         run: |
           mkdir -p build
