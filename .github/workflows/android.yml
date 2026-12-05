@@ -29,6 +29,13 @@ jobs:
           curl -L --fail https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
           unzip -q /tmp/templates.tpz -d /tmp/godot-templates
           cp -r /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - name: Download game-ready 3D models
+        run: |
+          mkdir -p assets
+          curl -L --fail --retry 3 'https://cdn.mint.gg/owned-artifacts/55b5950a8d58fc4b1a1ad39d8916b552360157b3163f2c0b0d1159cb2e0aab44' -o assets/penguin.glb
+          curl -L --fail --retry 3 'https://grab3d.com/dl/pizza/pizza.glb' -o assets/pizza.glb
+          test "$(stat -c%s assets/penguin.glb)" -gt 10000
+          test "$(stat -c%s assets/pizza.glb)" -gt 10000
       - name: Import and validate project
         run: |
           godot --headless --editor --path . --quit
