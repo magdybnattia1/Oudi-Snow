@@ -52,10 +52,15 @@ func _mesh(parent: Node3D, mesh: Mesh, material: Material, pos: Vector3, scale :
 	parent.add_child(n)
 	return n
 
-func _box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> MeshInstance3D:
+func _box(parent: Node3D, size: Vector3, surface: Variant, pos: Vector3) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return _mesh(parent, mesh, _mat(color), pos)
+	var material: Material
+	if surface is Material:
+		material = surface
+	else:
+		material = _mat(surface as Color)
+	return _mesh(parent, mesh, material, pos)
 
 func _sphere(parent: Node3D, radius: float, color: Color, pos: Vector3, scale := Vector3.ONE) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
