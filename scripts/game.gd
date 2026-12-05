@@ -198,41 +198,79 @@ func _build_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0.12, 0)
 	add_child(player)
-	var sled := CylinderMesh.new()
-	sled.top_radius = 1.05
-	sled.bottom_radius = 1.05
-	sled.height = 0.22
-	sled.radial_segments = 48
-	_mesh(player, sled, _mat(Color(0.82, 0.43, 0.13), 0.05, 0.36), Vector3(0, 0.2, 0))
+	_build_pizza_sled(player, Color(0.82, 0.16, 0.12), Color(1.0, 0.72, 0.24))
+	_build_penguin_model(player, Color(0.90, 0.12, 0.16), Color(0.98, 0.88, 0.72), 1.0)
+
+func _build_pizza_sled(parent: Node3D, rim_color: Color, cheese_color: Color) -> void:
+	var base := CylinderMesh.new()
+	base.top_radius = 1.08
+	base.bottom_radius = 1.08
+	base.height = 0.22
+	base.radial_segments = 64
+	_mesh(parent, base, _mat(rim_color, 0.08, 0.28), Vector3(0, 0.2, 0))
 	var cheese := CylinderMesh.new()
-	cheese.top_radius = 0.96
-	cheese.bottom_radius = 0.96
-	cheese.height = 0.08
-	cheese.radial_segments = 48
-	_mesh(player, cheese, _mat(Color(1.0, 0.72, 0.24), 0.0, 0.3), Vector3(0, 0.34, 0))
-	for p in [Vector2(-0.48, -0.24), Vector2(0.32, -0.4), Vector2(0.0, 0.36), Vector2(0.58, 0.22), Vector2(-0.55, 0.42)]:
-		_sphere(player, 0.12, Color(0.78, 0.12, 0.12), Vector3(p.x, 0.4, p.y), Vector3(1, 0.45, 1))
-	var body := CapsuleMesh.new()
-	body.radius = 0.48
-	body.height = 1.65
-	_mesh(player, body, _mat(Color(0.035, 0.12, 0.19), 0, 0.28), Vector3(0, 1.32, 0.12), Vector3(1, 1, 0.82))
-	_sphere(player, 0.37, Color(0.94, 0.94, 0.88), Vector3(0, 1.25, -0.27), Vector3(0.88, 1.15, 0.42))
-	_sphere(player, 0.39, Color(0.035, 0.12, 0.19), Vector3(0, 2.03, 0), Vector3(1, 1.02, 0.92))
-	_sphere(player, 0.29, Color(0.96, 0.95, 0.88), Vector3(0, 1.96, -0.31), Vector3(0.95, 0.82, 0.42))
+	cheese.top_radius = 0.99
+	cheese.bottom_radius = 0.99
+	cheese.height = 0.075
+	cheese.radial_segments = 64
+	_mesh(parent, cheese, _mat(cheese_color, 0.0, 0.32), Vector3(0, 0.34, 0))
+	var crust := TorusMesh.new()
+	crust.inner_radius = 0.91
+	crust.outer_radius = 1.02
+	crust.rings = 16
+	crust.ring_segments = 64
+	_mesh(parent, crust, _mat(Color(0.72, 0.30, 0.08), 0.0, 0.48), Vector3(0, 0.39, 0))
+	for p in [Vector2(-0.48, -0.24), Vector2(0.32, -0.4), Vector2(0.0, 0.36), Vector2(0.58, 0.22), Vector2(-0.55, 0.42), Vector2(0.12, -0.12)]:
+		_sphere(parent, 0.12, Color(0.78, 0.12, 0.12), Vector3(p.x, 0.405, p.y), Vector3(1, 0.45, 1))
+
+func _build_penguin_model(parent: Node3D, scarf_color: Color, hat_color: Color, scale_factor: float) -> void:
+	var penguin := Node3D.new()
+	penguin.scale = Vector3.ONE * scale_factor
+	parent.add_child(penguin)
+	var dark := _mat(Color(0.025, 0.085, 0.14), 0.0, 0.3)
+	var belly := Color(0.96, 0.95, 0.88)
+	_sphere(penguin, 0.57, Color(0.025, 0.085, 0.14), Vector3(0, 1.27, 0.08), Vector3(0.88, 1.22, 0.78))
+	_sphere(penguin, 0.39, belly, Vector3(0, 1.23, -0.29), Vector3(0.91, 1.12, 0.42))
+	_sphere(penguin, 0.43, Color(0.025, 0.085, 0.14), Vector3(0, 2.04, -0.02), Vector3(1.0, 1.02, 0.92))
+	_sphere(penguin, 0.31, belly, Vector3(0, 1.98, -0.33), Vector3(0.96, 0.83, 0.4))
 	for side in [-1, 1]:
-		_sphere(player, 0.065, Color.WHITE, Vector3(float(side) * 0.14, 2.08, -0.61))
-		_sphere(player, 0.032, Color(0.02, 0.025, 0.03), Vector3(float(side) * 0.14, 2.08, -0.665))
+		_sphere(penguin, 0.09, Color.WHITE, Vector3(float(side) * 0.155, 2.12, -0.625))
+		_sphere(penguin, 0.043, Color(0.015, 0.02, 0.03), Vector3(float(side) * 0.155, 2.12, -0.666))
+		_sphere(penguin, 0.018, Color.WHITE, Vector3(float(side) * 0.17, 2.145, -0.701))
 	var beak := PrismMesh.new()
-	beak.size = Vector3(0.28, 0.17, 0.32)
-	_mesh(player, beak, _mat(Color(1.0, 0.48, 0.06)), Vector3(0, 1.91, -0.67))
+	beak.size = Vector3(0.30, 0.18, 0.32)
+	_mesh(penguin, beak, _mat(Color(1.0, 0.43, 0.035), 0.0, 0.32), Vector3(0, 1.94, -0.72))
 	for side in [-1, 1]:
 		var wing := CapsuleMesh.new()
-		wing.radius = 0.16
+		wing.radius = 0.17
 		wing.height = 0.95
-		var w := _mesh(player, wing, _mat(Color(0.025, 0.09, 0.15)), Vector3(float(side) * 0.47, 1.25, 0.02), Vector3(0.72, 1, 0.65))
-		w.rotation_degrees.z = float(side) * -22.0
-	for j in range(3):
-		_sphere(player, 0.09, Color(1.0, 0.52, 0.04), Vector3(0.24, 0.56, -0.08 + float(j) * 0.12), Vector3(1.4, 0.5, 1))
+		var w := _mesh(penguin, wing, dark, Vector3(float(side) * 0.49, 1.28, 0.02), Vector3(0.72, 1.0, 0.68))
+		w.rotation_degrees.z = float(side) * -24.0
+		_sphere(penguin, 0.16, Color(1.0, 0.48, 0.035), Vector3(float(side) * 0.22, 0.52, -0.22), Vector3(1.3, 0.48, 1.0))
+	var scarf := TorusMesh.new()
+	scarf.inner_radius = 0.34
+	scarf.outer_radius = 0.47
+	scarf.rings = 16
+	scarf.ring_segments = 32
+	_mesh(penguin, scarf, _mat(scarf_color, 0.0, 0.55), Vector3(0, 1.69, 0.02))
+	var scarf_tail := CapsuleMesh.new()
+	scarf_tail.radius = 0.10
+	scarf_tail.height = 0.72
+	var tail := _mesh(penguin, scarf_tail, _mat(scarf_color), Vector3(0.34, 1.48, -0.02), Vector3(0.8, 1.0, 0.7))
+	tail.rotation_degrees.z = -22.0
+	var hat_brim := CylinderMesh.new()
+	hat_brim.top_radius = 0.46
+	hat_brim.bottom_radius = 0.46
+	hat_brim.height = 0.12
+	hat_brim.radial_segments = 32
+	_mesh(penguin, hat_brim, _mat(hat_color), Vector3(0, 2.43, 0.0))
+	var hat_top := CylinderMesh.new()
+	hat_top.top_radius = 0.30
+	hat_top.bottom_radius = 0.38
+	hat_top.height = 0.48
+	hat_top.radial_segments = 32
+	_mesh(penguin, hat_top, _mat(hat_color), Vector3(0, 2.70, 0.04))
+	_sphere(penguin, 0.13, Color.WHITE, Vector3(0, 2.98, 0.04))
 
 func _build_camera() -> void:
 	var cam := Camera3D.new()
@@ -317,14 +355,10 @@ func _spawn_item(kind: String, lane_index: int, z_pos: float) -> void:
 			_box(item, Vector3(1.45, 1.25, 1.0), Color(0.92, 0.26, 0.16), Vector3(0, 0.63, 0))
 			_box(item, Vector3(1.5, 0.16, 1.08), Color(1, 0.78, 0.42), Vector3(0, 1.22, 0))
 		"rival":
-			_sphere(item, 0.48, Color(0.16, 0.22, 0.31), Vector3(0, 1.0, 0))
-			_sphere(item, 0.38, Color(0.96, 0.91, 0.8), Vector3(0, 0.98, -0.27), Vector3(0.9, 1, 0.45))
-			_sphere(item, 0.34, Color(0.12, 0.19, 0.29), Vector3(0, 1.72, 0))
-			var sled := CylinderMesh.new()
-			sled.top_radius = 0.9
-			sled.bottom_radius = 0.9
-			sled.height = 0.16
-			_mesh(item, sled, _mat(Color(0.15, 0.68, 0.8)), Vector3(0, 0.16, 0))
+			_build_pizza_sled(item, Color(0.08, 0.42, 0.82), Color(0.98, 0.78, 0.28))
+			var rival_colors := [Color(0.10, 0.72, 0.48), Color(0.18, 0.48, 0.92), Color(0.72, 0.22, 0.82)]
+			var rival_index := rng.randi_range(0, rival_colors.size() - 1)
+			_build_penguin_model(item, rival_colors[rival_index], Color(0.12, 0.28, 0.48), 0.78)
 	spawned.append(item)
 
 func _process(delta: float) -> void:
