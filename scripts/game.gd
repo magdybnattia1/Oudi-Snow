@@ -19,6 +19,8 @@ var spawn_cursor := -35.0
 var spawned: Array[Node3D] = []
 var game_over := false
 var turbo_time := 0.0
+var slide_time := 0.0
+var camera_shake := 0.0
 var swipe_start := Vector2.ZERO
 var touch_active := false
 var rng := RandomNumberGenerator.new()
@@ -305,7 +307,7 @@ func _build_hud() -> void:
 	row.add_child(score_label)
 	row.add_child(coin_label)
 	row.add_child(level_label)
-	message_label = _label("SWIPE TO DODGE  •  SWIPE UP TO JUMP", 22)
+	message_label = _label("SWIPE LEFT / RIGHT TO DODGE  •  UP JUMP  •  DOWN SLIDE", 22)
 	message_label.position = Vector2(0, 1160)
 	message_label.size = Vector2(720, 60)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -352,8 +354,21 @@ func _spawn_item(kind: String, lane_index: int, z_pos: float) -> void:
 			for x in [-0.35, 0.0, 0.35]:
 				_box(item, Vector3(0.12, 0.05, 0.7), Color.WHITE, Vector3(x, 0.22, 0))
 		"obstacle":
-			_box(item, Vector3(1.45, 1.25, 1.0), Color(0.92, 0.26, 0.16), Vector3(0, 0.63, 0))
-			_box(item, Vector3(1.5, 0.16, 1.08), Color(1, 0.78, 0.42), Vector3(0, 1.22, 0))
+			var obstacle_kind := rng.randi_range(0, 2)
+			if obstacle_kind == 0:
+				_box(item, Vector3(1.45, 1.25, 1.0), Color(0.92, 0.26, 0.16), Vector3(0, 0.63, 0))
+				_box(item, Vector3(1.5, 0.16, 1.08), Color(1, 0.78, 0.42), Vector3(0, 1.22, 0))
+			elif obstacle_kind == 1:
+				_box(item, Vector3(1.35, 0.8, 0.9), Color(0.16, 0.48, 0.68), Vector3(0, 0.4, 0))
+				_box(item, Vector3(1.42, 0.12, 0.96), Color(0.78, 0.94, 1.0), Vector3(0, 0.82, 0))
+			else:
+				_box(item, Vector3(1.5, 0.22, 0.9), Color(0.98, 0.48, 0.12), Vector3(0, 0.14, 0))
+				for stripe_x in [-0.48, -0.16, 0.16, 0.48]:
+					_box(item, Vector3(0.12, 0.04, 0.94), Color(1.0, 0.88, 0.52), Vector3(stripe_x, 0.27, 0))
+		"gate":
+			_box(item, Vector3(0.18, 1.75, 0.22), Color(0.12, 0.38, 0.58), Vector3(-0.66, 1.45, 0))
+			_box(item, Vector3(0.18, 1.75, 0.22), Color(0.12, 0.38, 0.58), Vector3(0.66, 1.45, 0))
+			_box(item, Vector3(1.5, 0.22, 0.24), Color(0.16, 0.62, 0.82), Vector3(0, 2.18, 0))
 		"rival":
 			_build_pizza_sled(item, Color(0.08, 0.42, 0.82), Color(0.98, 0.78, 0.28))
 			var rival_colors := [Color(0.10, 0.72, 0.48), Color(0.18, 0.48, 0.92), Color(0.72, 0.22, 0.82)]
@@ -368,8 +383,18 @@ func _process(delta: float) -> void:
 	if turbo_time > 0:
 		turbo_time -= delta
 		speed = base_speed * 1.55 if turbo_time > 0 else base_speed
+	if slide_time > 0:
+		slide_time -= delta
+		if slide_time <= 0:
+			player.scale.y = 1.0
 	player.position.x = lerp(player.position.x, target_x, min(1.0, delta * 12.0))
+	player.rotation.z = lerp(player.rotation.z, -(target_x - player.position.x) * 0.12, delta * 8.0)
 	camera.position.x = lerp(camera.position.x, player.position.x * 0.28, delta * 2.0)
+	if camera_shake > 0:
+		camera_shake = maxf(0.0, camera_shake - delta * 2.8)
+		camera.position.y = 5.4 + rng.randf_range(-camera_shake, camera_shake)
+	else:
+		camera.position.y = lerpf(camera.position.y, 5.4, delta * 8.0)
 	for segment in track_segments:
 		segment.position.z += speed * delta
 		if segment.position.z > 20.0:
@@ -389,7 +414,12 @@ func _process(delta: float) -> void:
 				item.queue_free()
 				message_label.text = "TURBO BOOST!"
 			elif kind == "obstacle" or kind == "rival":
-				if player.position.y < 0.8:
+				if player.position.y < 0.8 and slide_time <= 0:
+					camera_shake = 0.22
+					_end_game()
+			elif kind == "gate":
+				if slide_time <= 0:
+					camera_shake = 0.22
 					_end_game()
 		if item.position.z > 14.0:
 			spawned.erase(item)
@@ -406,7 +436,9 @@ func _spawn_ahead() -> void:
 		var roll := rng.randf()
 		if roll < 0.12:
 			_spawn_item("turbo", lane_index, spawn_cursor)
-		elif roll < 0.34:
+		elif roll < 0.22:
+			_spawn_item("gate", lane_index, spawn_cursor)
+		elif roll < 0.40:
 			_spawn_item("rival" if distance > 180 else "obstacle", lane_index, spawn_cursor)
 		else:
 			for c in range(rng.randi_range(4, 7)):
@@ -417,7 +449,13 @@ func _update_hud() -> void:
 		return
 	score_label.text = "DIST %04d" % int(distance)
 	coin_label.text = "COINS %d" % coins
-	level_label.text = "LEVEL %d" % (1 + int(distance / 350.0))
+	var current_level := 1 + int(distance / 350.0)
+	level_label.text = "LEVEL %d" % current_level
+	if current_level > 1 and int(distance) % 350 < 2:
+		message_label.text = "LEVEL %d  •  FASTER ICE!" % current_level
+		base_speed = 17.0 + float(current_level - 1) * 1.15
+		if turbo_time <= 0:
+			speed = base_speed
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -451,12 +489,23 @@ func _handle_swipe(end_pos: Vector2) -> void:
 		_change_lane(1 if delta.x > 0 else -1)
 	elif delta.y < -45:
 		_jump()
+	elif delta.y > 45:
+		_slide()
 
 func _change_lane(direction: int) -> void:
 	lane = clampi(lane + direction, 0, 2)
 	target_x = LANES[lane]
 
+func _slide() -> void:
+	if player.has_meta("jumping") and player.get_meta("jumping"):
+		return
+	slide_time = 0.72
+	player.scale.y = 0.62
+	message_label.text = "NICE SLIDE!"
+
 func _jump() -> void:
+	if slide_time > 0:
+		return
 	if player.has_meta("jumping") and player.get_meta("jumping"):
 		return
 	player.set_meta("jumping", true)
