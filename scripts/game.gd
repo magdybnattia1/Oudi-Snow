@@ -255,7 +255,8 @@ func _process(delta: float) -> void:
 	player.position.x = lerp(player.position.x, target_x, min(1.0, delta * 12.0))
 	camera.position.x = lerp(camera.position.x, player.position.x * 0.28, delta * 2.0)
 	for segment in track_segments:
-		if segment.position.z + 20.0 > 18.0:
+		segment.position.z += speed * delta
+		if segment.position.z > 20.0:
 			segment.position.z -= 160.0
 	for item in spawned.duplicate():
 		item.position.z += speed * delta
@@ -272,7 +273,8 @@ func _process(delta: float) -> void:
 				item.queue_free()
 				message_label.text = "TURBO BOOST!"
 			elif kind == "obstacle" or kind == "rival":
-				_end_game()
+				if player.position.y < 0.8:
+					_end_game()
 		if item.position.z > 14.0:
 			spawned.erase(item)
 			item.queue_free()
